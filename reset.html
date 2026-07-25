@@ -82,8 +82,22 @@
     // Give supabase-js a moment to consume the hash.
     await new Promise((r) => setTimeout(r, 150));
     const { data } = await supabase.auth.getSession();
+
+    // This page is the landing target for every auth email, so it has to
+    // handle signup confirmation too — those carry type=signup and just need
+    // an acknowledgement, not a password form.
+    const type = params.get("type");
+    if (type && type !== "recovery") {
+      document.querySelector("h1").textContent = "Email confirmed";
+      sub.textContent = "";
+      msg.className = "msg ok";
+      msg.textContent = "Your email is confirmed. Open the BIZ app and sign in.";
+      await supabase.auth.signOut();
+      return;
+    }
+
     if (!data.session) {
-      fail("This reset link is invalid or has expired. Request a new one from the BIZ app.");
+      fail("This link is invalid or has expired. Request a new one from the BIZ app.");
       return;
     }
     form.style.display = "block";
