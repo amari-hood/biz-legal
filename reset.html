@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BIZ — Set a new password</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.6; max-width: 420px; margin: 0 auto; padding: 48px 20px;
+    color: #15151A; background: #FFFFFF;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { color: #F3F3F6; background: #0F0F15; }
+    input { background: #1C1C24; color: #F3F3F6; border-color: #2E2E3A; }
+  }
+  h1 { font-size: 26px; letter-spacing: -0.5px; margin-bottom: 4px; }
+  p.sub { color: #9A9AA0; margin-top: 0; font-size: 15px; }
+  label { display: block; font-size: 14px; font-weight: 600; margin-top: 20px; margin-bottom: 6px; }
+  input {
+    width: 100%; box-sizing: border-box; font-size: 17px; padding: 14px;
+    border: 1px solid #ECECF0; border-radius: 14px; background: #F7F7F9; color: #15151A;
+  }
+  button {
+    width: 100%; margin-top: 24px; padding: 16px; font-size: 17px; font-weight: 700;
+    color: #fff; background: #F5400C; border: 0; border-radius: 999px; cursor: pointer;
+  }
+  button[disabled] { opacity: 0.5; cursor: default; }
+  .msg { margin-top: 18px; font-size: 15px; }
+  .err { color: #C0392B; }
+  .ok { color: #0E9E8E; }
+  .brand { font-weight: 900; font-size: 22px; letter-spacing: -1px; color: #F5400C; }
+</style>
+</head>
+<body>
+  <div class="brand">biz</div>
+  <h1>Set a new password</h1>
+  <p class="sub" id="sub">Choose a new password for your BIZ account.</p>
+
+  <form id="form" style="display:none">
+    <label for="pw">New password</label>
+    <input id="pw" type="password" autocomplete="new-password" minlength="6" required>
+    <label for="pw2">Confirm new password</label>
+    <input id="pw2" type="password" autocomplete="new-password" minlength="6" required>
+    <button id="submit" type="submit">Update password</button>
+  </form>
+
+  <p class="msg" id="msg"></p>
+
+<script type="module">
+  import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+  // The anon key is designed to be public; it grants nothing on its own.
+  const SUPABASE_URL = "https://rhmjyqeffzhrjqanwhux.supabase.co";
+  const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJobWp5cWVmZnpocmpxYW53aHV4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI5NTExNTgsImV4cCI6MjA5ODUyNzE1OH0.y9eDs2wuYRm5Arume4dIDPONNAgjAnpmsuLU7knmdVo";
+
+  const msg = document.getElementById("msg");
+  const sub = document.getElementById("sub");
+  const form = document.getElementById("form");
+  const submit = document.getElementById("submit");
+
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON, {
+    auth: { detectSessionInUrl: true, flowType: "implicit", persistSession: false },
+  });
+
+  function fail(text) {
+    sub.textContent = "";
+    msg.className = "msg err";
+    msg.textContent = text;
+  }
+
+  // The recovery link lands here with a session in the URL. supabase-js parses
+  // it; we just need to confirm a session actually exists before showing the
+  // form, so an expired or already-used link says so instead of silently failing.
+  async function init() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (params.get("error_description")) {
+      fail(decodeURIComponent(params.get("error_description").replace(/\+/g, " ")));
+      return;
+    }
+    // Give supabase-js a moment to consume the hash.
+    await new Promise((r) => setTimeout(r, 150));
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      fail("This reset link is invalid or has expired. Request a new one from the BIZ app.");
+      return;
+    }
+    form.style.display = "block";
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pw = document.getElementById("pw").value;
+    const pw2 = document.getElementById("pw2").value;
+    msg.className = "msg";
+    if (pw.length < 6) { msg.className = "msg err"; msg.textContent = "Use at least 6 characters."; return; }
+    if (pw !== pw2) { msg.className = "msg err"; msg.textContent = "Those passwords don't match."; return; }
+
+    submit.disabled = true;
+    msg.textContent = "Updating…";
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    if (error) {
+      submit.disabled = false;
+      msg.className = "msg err";
+      msg.textContent = error.message;
+      return;
+    }
+    form.style.display = "none";
+    sub.textContent = "";
+    msg.className = "msg ok";
+    msg.textContent = "Password updated. Open the BIZ app and sign in with your new password.";
+    await supabase.auth.signOut();
+  });
+
+  init();
+</script>
+</body>
+</html>
